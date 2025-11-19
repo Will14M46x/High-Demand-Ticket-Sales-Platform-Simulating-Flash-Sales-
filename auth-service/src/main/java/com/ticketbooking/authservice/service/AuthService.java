@@ -45,10 +45,10 @@ public class AuthService {
     private LoginHistoryService loginHistoryService;
     
     @Value("${firebase.enabled:true}")
-    private boolean firebaseEnabled;
+    public boolean firebaseEnabled;
     
     @Value("${jwt.expiration:86400000}")
-    private Long jwtExpiration;
+    public Long jwtExpiration;
     
     @Transactional
     public AuthResponse signup(SignupRequest request, String ipAddress, String userAgent) {
@@ -139,11 +139,13 @@ public class AuthService {
         }
         
         // Find user in database
+        // Use InvalidCredentialsException instead of UserNotFoundException to prevent user enumeration
         User user = userRepository.findByEmail(request.getEmail())
             .orElseThrow(() -> {
                 // Record failed attempt even if user doesn't exist (to prevent user enumeration attacks)
                 rateLimitService.recordFailedAttempt(request.getEmail(), ipAddress, userAgent, "User not found");
-                return new UserNotFoundException("Invalid email or password");
+                // Return 401 (Unauthorized) instead of 404 (Not Found) to hide whether user exists
+                return new InvalidCredentialsException("Invalid email or password");
             });
         
         if (!user.getIsActive()) {
@@ -375,7 +377,7 @@ public class AuthService {
     public RateLimitInfo getRateLimitInfo(String email) {
         boolean isLockedOut = rateLimitService.isLockedOut(email);
         int remainingAttempts = rateLimitService.getRemainingAttempts(email);
-        Long lockoutTime = isLockedOut ? rateLimitService.getRemainingLockoutTime(email) : 0L;
+        long lockoutTime = isLockedOut ? rateLimitService.getRemainingLockoutTime(email) : 0L;
         
         String message;
         if (isLockedOut) {

@@ -12,7 +12,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -25,109 +24,38 @@ public class AuthController {
     @Autowired
     private AuthService authService;
     
-    /**
-     * Extract IP address from request
-     */
-    private String getClientIp(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-        String xRealIp = request.getHeader("X-Real-IP");
-        if (xRealIp != null && !xRealIp.isEmpty()) {
-            return xRealIp;
-        }
-        return request.getRemoteAddr();
-    }
-    
-    /**
-     * Extract User-Agent from request
-     */
-    private String getUserAgent(HttpServletRequest request) {
-        String userAgent = request.getHeader("User-Agent");
-        return userAgent != null ? userAgent : "Unknown";
-    }
-    
     @PostMapping("/signup")
-    public ResponseEntity<AuthResponse> signup(@Valid @RequestBody SignupRequest request, HttpServletRequest httpRequest) {
+    public ResponseEntity<AuthResponse> signup(
+            @Valid @RequestBody SignupRequest request,
+            HttpServletRequest httpRequest) {
         logger.info("POST /api/auth/signup - Email: {}", request.getEmail());
-        String ipAddress = getClientIp(httpRequest);
-        String userAgent = getUserAgent(httpRequest);
+        
+        // Extract IP address and user agent from request
+        String ipAddress = getClientIpAddress(httpRequest);
+        String userAgent = httpRequest.getHeader("User-Agent");
+        if (userAgent == null || userAgent.isEmpty()) {
+            userAgent = "Unknown";
+        }
+        
         AuthResponse response = authService.signup(request, ipAddress, userAgent);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
     
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+    public ResponseEntity<AuthResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
         logger.info("POST /api/auth/login - Email: {}", request.getEmail());
-        String ipAddress = getClientIp(httpRequest);
-        String userAgent = getUserAgent(httpRequest);
-        AuthResponse response = authService.login(request, ipAddress, userAgent);
-        return ResponseEntity.ok(response);
-    }
-    
-    @PostMapping("/refresh-token")
-    public ResponseEntity<AuthResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request, HttpServletRequest httpRequest) {
-        logger.info("POST /api/auth/refresh-token");
-        String ipAddress = getClientIp(httpRequest);
-        String userAgent = getUserAgent(httpRequest);
-        AuthResponse response = authService.refreshAccessToken(request.getRefreshToken(), ipAddress, userAgent);
-        return ResponseEntity.ok(response);
-    }
-    
-    @PostMapping("/logout")
-    public ResponseEntity<Map<String, String>> logout(@Valid @RequestBody RefreshTokenRequest request) {
-        logger.info("POST /api/auth/logout");
-        authService.logout(request.getRefreshToken());
-        Map<String, String> response = new HashMap<>();
-        response.put("message", "Logged out successfully");
-        return ResponseEntity.ok(response);
-    }
-    
-    @PostMapping("/logout-all")
-    public ResponseEntity<Map<String, String>> logoutAllDevices(@RequestHeader("Authorization") String authHeader) {
-        logger.info("POST /api/auth/logout-all");
         
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            String token = authHeader.substring(7);
-            // Extract userId from token - you'll need to implement this in JwtUtil
-            // For now, we'll expect it in request body
-            Map<String, String> response = new HashMap<>();
-            response.put("message", "This endpoint requires userId - please use /logout-all/{userId}");
-            return ResponseEntity.badRequest().body(response);
+        // Extract IP address and user agent from request
+        String ipAddress = getClientIpAddress(httpRequest);
+        String userAgent = httpRequest.getHeader("User-Agent");
+        if (userAgent == null || userAgent.isEmpty()) {
+            userAgent = "Unknown";
         }
         
-        throw new IllegalArgumentException("Missing authorization header");
-    }
-    
-    @PostMapping("/logout-all/{userId}")
-    public ResponseEntity<Map<String, String>> logoutAllDevicesByUserId(@PathVariable Long userId) {
-        logger.info("POST /api/auth/logout-all/{}", userId);
-        authService.logoutAllDevices(userId);
-        Map<String, String> response = new HashMap<>();
-        response.put("message", "Logged out from all devices successfully");
+        AuthResponse response = authService.login(request, ipAddress, userAgent);
         return ResponseEntity.ok(response);
-    }
-    
-    @GetMapping("/rate-limit/{email}")
-    public ResponseEntity<RateLimitInfo> getRateLimitInfo(@PathVariable String email) {
-        logger.info("GET /api/auth/rate-limit/{}", email);
-        RateLimitInfo info = authService.getRateLimitInfo(email);
-        return ResponseEntity.ok(info);
-    }
-    
-    @GetMapping("/login-history/{userId}")
-    public ResponseEntity<List<LoginHistoryDto>> getLoginHistory(@PathVariable Long userId) {
-        logger.info("GET /api/auth/login-history/{}", userId);
-        List<LoginHistoryDto> history = authService.getUserLoginHistory(userId);
-        return ResponseEntity.ok(history);
-    }
-    
-    @GetMapping("/active-sessions/{userId}")
-    public ResponseEntity<List<ActiveSessionDto>> getActiveSessions(@PathVariable Long userId) {
-        logger.info("GET /api/auth/active-sessions/{}", userId);
-        List<ActiveSessionDto> sessions = authService.getActiveSessions(userId);
-        return ResponseEntity.ok(sessions);
     }
     
     @PostMapping("/verify-firebase-token")
@@ -167,6 +95,25 @@ public class AuthController {
         response.put("status", "UP");
         response.put("service", "auth-service");
         return ResponseEntity.ok(response);
+    }
+    
+    /**
+     * Extract client IP address from HttpServletRequest
+     * Handles X-Forwarded-For header for proxies/load balancers
+     */
+    private String getClientIpAddress(HttpServletRequest request) {
+        String ipAddress = request.getHeader("X-Forwarded-For");
+        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+            ipAddress = request.getHeader("X-Real-IP");
+        }
+        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+            ipAddress = request.getRemoteAddr();
+        }
+        // X-Forwarded-For can contain multiple IPs, take the first one
+        if (ipAddress != null && ipAddress.contains(",")) {
+            ipAddress = ipAddress.split(",")[0].trim();
+        }
+        return ipAddress != null ? ipAddress : "unknown";
     }
 }
 

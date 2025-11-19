@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -14,7 +15,6 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
-import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -32,7 +32,7 @@ public class SecurityConfig {
     @Value("${cors.allowed-headers:*}")
     private String allowedHeaders;
     
-    @Value("${cors.allow-credentials:false}")
+    @Value("${cors.allow-credentials:true}")
     private boolean allowCredentials;
     
     @Value("${cors.max-age:3600}")
@@ -45,16 +45,14 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                // Allow OPTIONS requests for CORS preflight
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(
                     "/api/auth/signup",
                     "/api/auth/login",
                     "/api/auth/verify-firebase-token",
-                    "/api/auth/refresh-token",
-                    "/api/auth/logout",
                     "/api/auth/health",
-                    "/api/auth/validate-token",
-                    "/api/auth/rate-limit/**",
-                    "/h2-console/**"
+                    "/api/auth/validate-token"
                 ).permitAll()
                 .anyRequest().authenticated()
             )
