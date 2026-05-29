@@ -53,9 +53,9 @@ function LoginPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full">
-        <div className="card">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-hero-radial">
+      <div className="max-w-md w-full animate-fade-up">
+        <div className="card shadow-card">
           <div className="text-center mb-8">
             {loginFailed ? (
               <XCircle className="h-12 w-12 text-red-600 mx-auto mb-4 animate-pulse" />
@@ -136,7 +136,7 @@ function LoginPage() {
           </form>
 
           <div className="mt-6 text-center text-sm">
-            <span className="text-gray-600">Don't have an account? </span>
+            <span className="text-slate-600">Don&apos;t have an account? </span>
             <Link to="/signup" className="text-primary-600 hover:text-primary-700 font-medium">
               Sign up
             </Link>
@@ -151,12 +151,11 @@ function LoginPage() {
             </div>
           )}
 
-          {/* Test Credentials */}
-          <div className="mt-8 pt-6 border-t border-gray-200">
-            <div className="text-xs text-gray-500 text-center">
-              <p className="font-medium mb-2">For Testing Firebase Authentication:</p>
-              <p>✅ Passwords are now verified with Firebase</p>
-              <p className="mt-1">❌ Wrong passwords will be rejected</p>
+          {/* Info */}
+          <div className="mt-8 pt-6 border-t border-slate-200">
+            <div className="text-xs text-slate-500 text-center">
+              <p>Secured with JWT. Accounts lock after 5 failed attempts.</p>
+              <p className="mt-1">Optional Google / Firebase sign-in can be enabled by the admin.</p>
             </div>
           </div>
         </div>

@@ -1,0 +1,9 @@
+target/
+.idea/
+*.iml
+*.log
+.git/
+.mvn/
+mvnw
+mvnw.cmd
+src/main/resources/firebase/

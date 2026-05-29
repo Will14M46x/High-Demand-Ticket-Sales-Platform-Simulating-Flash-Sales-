@@ -230,7 +230,7 @@ function CreateEventPage() {
           <h3 className="font-semibold text-blue-900 mb-2">Testing Tips</h3>
           <ul className="space-y-1 text-sm text-blue-800">
             <li>• Create events with different ticket quantities to test inventory management</li>
-            <li>• Use low ticket counts (e.g., 5-10) to easily simulate "sold out" scenarios</li>
+            <li>• Use low ticket counts (e.g., 5-10) to easily simulate &quot;sold out&quot; scenarios</li>
             <li>• Set events in the near future to test the complete booking flow</li>
             <li>• Create multiple events to test the waiting room and high-demand scenarios</li>
           </ul>

@@ -134,6 +134,11 @@ export const authAPI = {
     return response.data
   },
   
+  verifyFirebaseToken: async (firebaseToken) => {
+    const response = await api.post(API_ENDPOINTS.VERIFY_FIREBASE_TOKEN, { firebaseToken })
+    return response.data
+  },
+  
   refreshToken: async (refreshToken) => {
     const response = await axios.post(API_ENDPOINTS.REFRESH_TOKEN, { refreshToken })
     return response.data

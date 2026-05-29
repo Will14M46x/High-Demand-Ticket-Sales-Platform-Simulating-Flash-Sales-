@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/payments/charge",
+    "headers": {
+      "Authorization": {
+        "contains": "mock-wiremock-token"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "success": true,
+      "transaction_id": "mock-gateway-0001",
+      "message": "Mock gateway charge approved"
+    }
+  }
+}
+

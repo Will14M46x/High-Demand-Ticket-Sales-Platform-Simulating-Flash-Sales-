@@ -1,37 +1,196 @@
+# =============================================================================
+# High-Demand Ticket Sales Platform — full stack
+# =============================================================================
+# One command brings up everything:   docker compose up --build
+# Copy .env.example to .env first to customise secrets/ports.
+#
+#   Frontend ........... http://localhost:3000
+#   Auth ............... http://localhost:8081/api/auth/health
+#   Inventory .......... http://localhost:8082/api/inventory/events
+#   Waiting Room ....... http://localhost:8083/api/waitingroom/health
+#   Booking ............ http://localhost:8084/api/booking/health
+#   Payment ............ http://localhost:8085/api/payments/health
+# =============================================================================
+
+x-service-env: &db-env
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_USERNAME: root
+  DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+  JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-override-in-prod-0123456789abcdef}
+  JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+
 services:
-  # 1. Dedicated DB for the Booking/Order Service
-  order-db:
+  # ---------------------------------------------------------------- Infrastructure
+  mysql:
     image: mysql:8.0
-    container_name: order-db
+    container_name: ticket-mysql
     environment:
-      MYSQL_DATABASE: order_db
-      MYSQL_ROOT_PASSWORD: Slow_bo@t2004
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
     ports:
-      # We'll access this on port 33062
-      - "33062:3306"
+      - "3306:3306"
     volumes:
-      - order-data:/var/lib/mysql
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
 
-  # 2. Dedicated DB for the Auth Service (for later)
-  auth-db:
-    image: mysql:8.0
-    container_name: auth-db
-    environment:
-      MYSQL_DATABASE: auth_db
-      MYSQL_ROOT_PASSWORD: root_password
-    ports:
-      # We'll access this on port 33063
-      - "33063:3306"
-    volumes:
-      - auth-data:/var/lib/mysql
-
-  # 3. Real-Time Data Store (Redis) for Waiting Room & Holds
   redis:
-    image: redis:7.0-alpine
+    image: redis:7-alpine
     container_name: ticket-redis
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  mock-payment-gateway:
+    image: wiremock/wiremock:3.6.0
+    container_name: mock-payment-gateway
+    command: ["--global-response-templating"]
+    ports:
+      - "9090:8080"
+    volumes:
+      - ./mock-payment-gateway:/home/wiremock
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- Services
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    environment:
+      <<: *db-env
+      DB_NAME: auth_db
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      FIREBASE_ENABLED: ${FIREBASE_ENABLED:-false}
+      FIREBASE_API_KEY: ${FIREBASE_API_KEY:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    ports:
+      - "8081:8081"
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8081'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  inventory-service:
+    build: ./inventory-service
+    container_name: inventory-service
+    environment:
+      <<: *db-env
+      DB_NAME: inventory_db
+    ports:
+      - "8082:8082"
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8082'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  waiting-room-service:
+    build: ./waiting-room-service
+    container_name: waiting-room-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-override-in-prod-0123456789abcdef}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    ports:
+      - "8083:8083"
+    depends_on:
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8083'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  booking-service:
+    build: ./booking-service
+    container_name: booking-service
+    environment:
+      <<: *db-env
+      DB_NAME: order_db
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      INVENTORY_SERVICE_URL: http://inventory-service:8082/api/inventory/events
+      WAITINGROOM_SERVICE_URL: http://waiting-room-service:8083/api/waitingroom
+      PAYMENT_SERVICE_URL: http://payment-service:8085/api/payments
+    ports:
+      - "8084:8084"
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8084'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  payment-service:
+    build: ./payment-service
+    container_name: payment-service
+    environment:
+      <<: *db-env
+      DB_NAME: payment_db
+      PAYMENT_GATEWAY_MODE: ${PAYMENT_GATEWAY_MODE:-embedded}
+      PAYMENT_GATEWAY_BASE_URL: http://mock-payment-gateway:8080
+      PAYMENT_GATEWAY_CLIENT_ID: ${PAYMENT_GATEWAY_CLIENT_ID:-flash-sales-client}
+      PAYMENT_GATEWAY_CLIENT_SECRET: ${PAYMENT_GATEWAY_CLIENT_SECRET:-flash-sales-secret}
+    ports:
+      - "8085:8085"
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8085'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- Frontend
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # The browser runs on the host, so it reaches the services on localhost.
+        VITE_AUTH_API_URL: ${VITE_AUTH_API_URL:-http://localhost:8081}
+        VITE_INVENTORY_API_URL: ${VITE_INVENTORY_API_URL:-http://localhost:8082}
+        VITE_WAITINGROOM_API_URL: ${VITE_WAITINGROOM_API_URL:-http://localhost:8083}
+        VITE_BOOKING_API_URL: ${VITE_BOOKING_API_URL:-http://localhost:8084}
+        VITE_PAYMENT_API_URL: ${VITE_PAYMENT_API_URL:-http://localhost:8085}
+    container_name: frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - auth-service
+      - inventory-service
+      - waiting-room-service
+      - booking-service
+      - payment-service
+    restart: unless-stopped
 
 volumes:
-  order-data:
-  auth-data:
+  mysql-data:

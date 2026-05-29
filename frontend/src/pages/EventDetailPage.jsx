@@ -16,6 +16,7 @@ function EventDetailPage() {
 
   useEffect(() => {
     fetchEvent()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId])
 
   const fetchEvent = async () => {
@@ -96,7 +97,7 @@ function EventDetailPage() {
                 <div>
                   <div className="text-sm text-gray-500">Date & Time</div>
                   <div className="font-medium">
-                    {event.date ? format(new Date(event.date), 'PPP p') : 'Date TBA'}
+                    {event.saleStartTime ? format(new Date(event.saleStartTime), 'PPP p') : 'Date TBA'}
                   </div>
                 </div>
               </div>
@@ -223,7 +224,7 @@ function EventDetailPage() {
                       Sign In to Book
                     </Link>
                     <p className="text-sm text-gray-600 text-center">
-                      Don't have an account?{' '}
+                      Don&apos;t have an account?{' '}
                       <Link to="/signup" className="text-primary-600 hover:text-primary-700">
                         Sign up
                       </Link>

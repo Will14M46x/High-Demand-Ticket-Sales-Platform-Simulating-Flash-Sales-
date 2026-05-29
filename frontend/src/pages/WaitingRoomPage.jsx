@@ -144,10 +144,10 @@ function WaitingRoomPage() {
                     {status === 'waiting' && (
                         <>
                             <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                                You're in the Queue
+                                You&apos;re in the Queue
                             </h2>
                             <p className="text-gray-600 mb-8">
-                                Please stay on this page. You'll be automatically redirected when it's your turn.
+                                Please stay on this page. You&apos;ll be automatically redirected when it&apos;s your turn.
                             </p>
 
                             {/* Queue Stats */}
@@ -169,7 +169,7 @@ function WaitingRoomPage() {
                     {status === 'approved' && (
                         <>
                             <h2 className="text-2xl font-bold text-green-600 mb-2">
-                                You're In!
+                                You&apos;re In!
                             </h2>
                             <p className="text-gray-600 mb-4">
                                 Redirecting you to complete your booking...

@@ -148,8 +148,8 @@ function BookingCard({ booking }) {
                 <Calendar className="h-4 w-4 mr-2" />
                 {booking.eventDate 
                   ? format(new Date(booking.eventDate), 'PPP p')
-                  : booking.event?.date 
-                    ? format(new Date(booking.event.date), 'PPP p')
+                  : booking.event?.saleStartTime 
+                    ? format(new Date(booking.event.saleStartTime), 'PPP p')
                     : 'Date TBA'
                 }
               </div>

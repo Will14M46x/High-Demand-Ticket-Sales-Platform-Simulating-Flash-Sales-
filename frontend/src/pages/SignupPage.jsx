@@ -39,7 +39,7 @@ function SignupPage() {
   // Validate phone format (accepts various formats)
   const validatePhone = (phone) => {
     if (!phone) return true // Phone is optional
-    const phoneRegex = /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/
+    const phoneRegex = /^\+?[(]?[0-9]{1,4}[)]?[-\s.]?[(]?[0-9]{1,4}[)]?[-\s.]?[0-9]{1,9}$/
     return phoneRegex.test(phone)
   }
 
@@ -149,7 +149,8 @@ function SignupPage() {
     }
 
     try {
-      const { confirmPassword, ...signupData } = formData
+      const signupData = { ...formData }
+      delete signupData.confirmPassword
       await signup(signupData)
       navigate('/events')
     } catch (err) {
