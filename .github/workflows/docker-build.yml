@@ -1,0 +1,25 @@
+name: Docker Build
+
+# Builds every container image (5 services + frontend) on GitHub's
+# Docker-enabled runners. This is the real `docker build` test and proves the
+# Dockerfiles + compose stack assemble cleanly on a clean machine.
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-images:
+    name: Build all images (docker compose build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build all images
+        run: docker compose -f docker-compose.yml build
