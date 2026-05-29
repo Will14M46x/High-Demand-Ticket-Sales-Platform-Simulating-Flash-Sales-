@@ -27,6 +27,7 @@ function BookingPage() {
 
   useEffect(() => {
     fetchEvent()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId])
 
   useEffect(() => {
@@ -40,6 +41,7 @@ function BookingPage() {
       setError('Time expired. Please try again.')
       setTimeout(() => navigate(`/events/${eventId}`), 3000)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeRemaining, success])
 
   const fetchEvent = async () => {
@@ -85,10 +87,7 @@ function BookingPage() {
     setError(null)
 
     try {
-      // Step 1: Reserve tickets
-      await inventoryAPI.reserveTickets(eventId, quantity)
-
-      // Step 2: Create booking
+      // Create booking (the booking service handles ticket reservation internally)
       const bookingData = {
         eventId: parseInt(eventId),
         quantity: quantity,
@@ -105,7 +104,30 @@ function BookingPage() {
         navigate('/my-bookings')
       }, 3000)
     } catch (err) {
-      setError(err.response?.data?.message || 'Booking failed. Please try again.')
+      console.error('Booking error details:', err)
+      console.error('Error response:', err.response)
+      console.error('Error message:', err.message)
+      console.error('Error code:', err.code)
+      
+      // Extract detailed error message
+      let errorMessage = 'Booking failed. Please try again.'
+      if (err.response?.data?.message) {
+        errorMessage = err.response.data.message
+      } else if (err.response?.data) {
+        errorMessage = typeof err.response.data === 'string' 
+          ? err.response.data 
+          : err.response.data.error || errorMessage
+      } else if (err.message) {
+        if (err.message === 'Network Error' || err.code === 'ERR_NETWORK') {
+          errorMessage = 'Cannot connect to booking service. Please ensure all services are running.'
+        } else if (err.code === 'ECONNABORTED' || err.message.includes('timeout')) {
+          errorMessage = 'Request timed out. Please try again.'
+        } else {
+          errorMessage = err.message
+        }
+      }
+      
+      setError(errorMessage)
       setBooking(false)
     }
   }
@@ -277,7 +299,7 @@ function BookingPage() {
                   <Ticket className="h-8 w-8 mb-2 opacity-75" />
                   <h3 className="font-bold text-lg mb-1">{event.name}</h3>
                   <p className="text-sm opacity-90">
-                    {format(new Date(event.date), 'PPP p')}
+                    {event.saleStartTime ? format(new Date(event.saleStartTime), 'PPP p') : 'Date TBA'}
                   </p>
                   <p className="text-sm opacity-90">{event.location}</p>
                 </div>

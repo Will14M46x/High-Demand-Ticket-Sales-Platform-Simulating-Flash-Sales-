@@ -44,6 +44,10 @@ public class WaitingRoomController {
                     .build();
             log.info("User {} added to queue at position {}", request.getUserId(), position);
             return ResponseEntity.ok(response);
+        } catch (IllegalStateException rateLimitException) {
+            log.warn("Rate limit hit for user {}: {}", request.getUserId(), rateLimitException.getMessage());
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("error", "Too many attempts. Please wait before retrying."));
         } catch (Exception e) {
             log.error("Error joining queue: ", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

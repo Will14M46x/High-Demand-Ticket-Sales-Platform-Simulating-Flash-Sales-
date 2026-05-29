@@ -2,6 +2,7 @@ package com.ticketsale.booking_service.controller;
 
 import com.ticketsale.booking_service.dto.BookingRequest;
 import com.ticketsale.booking_service.dto.OrderResponse;
+import com.ticketsale.booking_service.dto.PaymentConfirmationRequest;
 import com.ticketsale.booking_service.model.OrderStatus;
 import com.ticketsale.booking_service.service.BookingService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,10 +41,12 @@ public class BookingController {
     }
 
     @PostMapping("/{orderId}/confirm")
-    public ResponseEntity<OrderResponse> confirmBooking(@PathVariable Long orderId) {
+    public ResponseEntity<OrderResponse> confirmBooking(
+            @PathVariable Long orderId,
+            @RequestBody(required = false) PaymentConfirmationRequest paymentConfirmationRequest) {
 
         try {
-            OrderResponse response = bookingService.confirmPayment(orderId);
+            OrderResponse response = bookingService.confirmPayment(orderId, paymentConfirmationRequest);
             if (response.getStatus() == OrderStatus.PAID) {
                 return ResponseEntity.ok(response);
             } else {
@@ -56,5 +59,10 @@ public class BookingController {
                     .build();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
+    }
+
+    @GetMapping("/health")
+    public ResponseEntity<String> health() {
+        return ResponseEntity.ok("booking-service-up");
     }
 }

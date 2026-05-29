@@ -116,9 +116,9 @@ function EventCard({ event }) {
   const isSoldOut = event.availableTickets === 0
 
   return (
-    <Link to={`/events/${event.id}`} className="card hover:shadow-lg transition-shadow duration-200">
-      <div className="aspect-video bg-gradient-to-br from-primary-400 to-primary-600 rounded-lg mb-4 flex items-center justify-center">
-        <Ticket className="h-16 w-16 text-white opacity-50" />
+    <Link to={`/events/${event.id}`} className="card card-hover group">
+      <div className="aspect-video bg-brand-gradient rounded-xl mb-4 flex items-center justify-center overflow-hidden">
+        <Ticket className="h-16 w-16 text-white/60 transition-transform duration-300 group-hover:scale-110" />
       </div>
 
       <h3 className="text-xl font-bold text-gray-900 mb-2">{event.name}</h3>
@@ -126,7 +126,7 @@ function EventCard({ event }) {
       <div className="space-y-2 mb-4">
         <div className="flex items-center text-sm text-gray-600">
           <Calendar className="h-4 w-4 mr-2" />
-          {event.date ? format(new Date(event.date), 'PPP p') : 'Date TBA'}
+          {event.saleStartTime ? format(new Date(event.saleStartTime), 'PPP p') : 'Date TBA'}
         </div>
         <div className="flex items-center text-sm text-gray-600">
           <MapPin className="h-4 w-4 mr-2" />

@@ -1,0 +1,39 @@
+# --- Payment Service Configuration ---
+server:
+  port: ${SERVER_PORT:8085}
+
+spring:
+  application:
+    name: payment-service
+
+  # Payment database (MySQL). Defaults target the local docker-compose MySQL.
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:payment_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:rootpassword}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    show-sql: false
+
+# Payment gateway integration.
+#   embedded  -> approves payments locally (default, no external dependency)
+#   external  -> calls the WireMock mock gateway using OAuth client-credentials
+payment:
+  gateway:
+    mode: ${PAYMENT_GATEWAY_MODE:embedded}
+    base-url: ${PAYMENT_GATEWAY_BASE_URL:http://localhost:9090}
+    token-path: ${PAYMENT_GATEWAY_TOKEN_PATH:/oauth/token}
+    charge-path: ${PAYMENT_GATEWAY_CHARGE_PATH:/api/payments/charge}
+    oauth:
+      client-id: ${PAYMENT_GATEWAY_CLIENT_ID:flash-sales-client}
+      client-secret: ${PAYMENT_GATEWAY_CLIENT_SECRET:flash-sales-secret}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

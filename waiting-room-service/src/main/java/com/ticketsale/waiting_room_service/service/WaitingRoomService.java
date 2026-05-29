@@ -4,9 +4,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
-// New import path for your DTO
 import com.ticketsale.waiting_room_service.dto.QueueStatusResponse;
 
+import java.time.Duration;
 import java.util.*;
 
 @Slf4j
@@ -17,15 +17,36 @@ public class WaitingRoomService {
 
     private static final String QUEUE_KEY_PREFIX = "waitingroom:queue:";
     private static final String ADMITTED_KEY_PREFIX = "waitingroom:admitted:";
+    private static final String RATE_LIMIT_PREFIX = "waitingroom:ratelimit:";
+    private static final Duration JOIN_RATE_WINDOW = Duration.ofSeconds(30);
+    private static final long JOIN_RATE_LIMIT = 5;
 
     private final RedisTemplate<String, String> redisTemplate;
+    private final RateLimitService rateLimitService;
 
     public Integer joinQueue(String userId, Long eventId, Integer quantity) {
         try {
+            String rateKey = RATE_LIMIT_PREFIX + userId;
+            if (!rateLimitService.isAllowed(rateKey, JOIN_RATE_LIMIT, JOIN_RATE_WINDOW)) {
+                throw new IllegalStateException("Rate limit exceeded for user " + userId);
+            }
+
             String queueKey = QUEUE_KEY_PREFIX + eventId;
             double score = System.currentTimeMillis();
             redisTemplate.opsForZSet().add(queueKey, userId, score);
             Long rank = redisTemplate.opsForZSet().rank(queueKey, userId);
+            Long queueSize = redisTemplate.opsForZSet().size(queueKey);
+            
+            // Auto-admit if user is first in queue (position 1) and alone or queue is very small
+            if (rank != null && rank == 0 && queueSize != null && queueSize <= 1) {
+                // Auto-admit the user immediately
+                String admittedKey = ADMITTED_KEY_PREFIX + eventId;
+                redisTemplate.opsForZSet().remove(queueKey, userId);
+                redisTemplate.opsForSet().add(admittedKey, userId);
+                log.info("User {} auto-admitted to event {} (first in empty queue)", userId, eventId);
+                return 0; // 0 means "admitted"
+            }
+            
             log.info("User {} joined queue {} at position {}", userId, eventId, rank);
             return rank != null ? rank.intValue() + 1 : 1;
         } catch (Exception e) {
@@ -48,6 +69,18 @@ public class WaitingRoomService {
                 log.warn("User {} not found in queue for event {}", userId, eventId);
                 return null;
             }
+            
+            // Auto-admit if user is first in queue (position 1) and alone
+            Long queueSize = redisTemplate.opsForZSet().size(queueKey);
+            if (rank == 0 && queueSize != null && queueSize <= 1) {
+                // Auto-admit the user
+                String admittedKey = ADMITTED_KEY_PREFIX + eventId;
+                redisTemplate.opsForZSet().remove(queueKey, userId);
+                redisTemplate.opsForSet().add(admittedKey, userId);
+                log.info("User {} auto-admitted to event {} (first in queue and alone)", userId, eventId);
+                return 0; // 0 means "admitted"
+            }
+            
             return rank.intValue() + 1; // Position 1, 2, 3...
         } catch (Exception e) {
             log.error("Error getting position for user {}: ", userId, e);

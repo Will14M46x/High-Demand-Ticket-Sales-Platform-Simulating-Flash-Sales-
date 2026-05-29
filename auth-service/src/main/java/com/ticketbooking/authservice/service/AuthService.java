@@ -213,7 +213,7 @@ public class AuthService {
         }
     }
     
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse verifyFirebaseToken(FirebaseTokenRequest request) {
         logger.info("Firebase token verification requested");
         
@@ -243,15 +243,49 @@ public class AuthService {
             // Find or create user in database
             User user = userRepository.findByFirebaseUid(firebaseUid)
                 .orElseGet(() -> {
-                    User newUser = new User();
-                    newUser.setEmail(email);
-                    newUser.setName(decodedToken.getName() != null ? decodedToken.getName() : "Unknown");
-                    newUser.setFirebaseUid(firebaseUid);
-                    newUser.setProvider("firebase");
-                    newUser.setIsActive(true);
-                    newUser.setIsEmailVerified(decodedToken.isEmailVerified());
-                    return userRepository.save(newUser);
+                    // User not found by firebaseUid, check if user exists by email
+                    Optional<User> existingUser = userRepository.findByEmail(email);
+                    if (existingUser.isPresent()) {
+                        // User exists but doesn't have firebaseUid set - update it
+                        User userToUpdate = existingUser.get();
+                        userToUpdate.setFirebaseUid(firebaseUid);
+                        userToUpdate.setProvider("firebase");
+                        // Always try to update name from Firebase if available and different
+                        String firebaseName = decodedToken.getName();
+                        if (firebaseName != null && !firebaseName.isEmpty() 
+                            && (userToUpdate.getName() == null 
+                                || userToUpdate.getName().isEmpty() 
+                                || "Unknown".equals(userToUpdate.getName())
+                                || !firebaseName.equals(userToUpdate.getName()))) {
+                            userToUpdate.setName(firebaseName);
+                            logger.info("Updated user name from Firebase for user: {}", email);
+                        }
+                        userToUpdate.setIsEmailVerified(decodedToken.isEmailVerified());
+                        return userRepository.save(userToUpdate);
+                    } else {
+                        // New user - create it
+                        User newUser = new User();
+                        newUser.setEmail(email);
+                        newUser.setName(decodedToken.getName() != null ? decodedToken.getName() : "Unknown");
+                        newUser.setFirebaseUid(firebaseUid);
+                        newUser.setProvider("firebase");
+                        newUser.setIsActive(true);
+                        newUser.setIsEmailVerified(decodedToken.isEmailVerified());
+                        return userRepository.save(newUser);
+                    }
                 });
+            
+            // Always try to update name from Firebase if available and different (even for existing users found by firebaseUid)
+            String firebaseName = decodedToken.getName();
+            if (firebaseName != null && !firebaseName.isEmpty() 
+                && (user.getName() == null 
+                    || user.getName().isEmpty() 
+                    || "Unknown".equals(user.getName())
+                    || !firebaseName.equals(user.getName()))) {
+                user.setName(firebaseName);
+                user = userRepository.save(user);
+                logger.info("Updated user name from Firebase for existing user: {}", email);
+            }
             
             // Generate JWT token
             String token = jwtUtil.generateToken(user.getEmail(), user.getId(), user.getFirebaseUid());

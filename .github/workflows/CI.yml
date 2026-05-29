@@ -1,4 +1,4 @@
-name: Java CI Build
+name: CI
 
 on:
   push:
@@ -7,9 +7,9 @@ on:
     branches: [ "main" ]
 
 jobs:
-  build:
+  backend:
+    name: Backend (build + tests)
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,16 +21,39 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      # We use -DskipTests to ensure it builds even if they haven't set up a MySQL service in the pipeline yet.
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
 
-      - name: Build Auth Service
-        run: mvn -B package --file auth-service/pom.xml -DskipTests
+      # Builds all five services via the aggregator POM.
+      - name: Build all services
+        run: ./mvnw -B -ntp package -DskipTests
 
-      - name: Build Inventory Service
-        run: mvn -B package --file inventory-service/pom.xml -DskipTests
+      # Runs the auth-service test suite (uses in-memory H2, no external services).
+      - name: Test auth-service
+        run: ./mvnw -B -ntp -pl auth-service test
 
-      - name: Build Booking Service
-        run: mvn -B package --file booking-service/pom.xml -DskipTests
+  frontend:
+    name: Frontend (lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Build Waiting Room Service
-        run: mvn -B package --file waiting-room-service/pom.xml -DskipTests
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build

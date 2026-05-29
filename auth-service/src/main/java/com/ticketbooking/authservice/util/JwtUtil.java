@@ -29,11 +29,26 @@ public class JwtUtil {
     
     @PostConstruct
     public void init() {
+        // Validate secret length (must be at least 256 bits = 32 bytes for HMAC-SHA256)
+        if (secret == null || secret.length() < 32) {
+            String errorMsg = String.format(
+                "JWT secret must be at least 32 characters (256 bits) for HMAC-SHA256. " +
+                "Current length: %d characters. " +
+                "Generate a secure secret with: openssl rand -base64 32",
+                secret != null ? secret.length() : 0
+            );
+            logger.error("═══════════════════════════════════════════════════════════════");
+            logger.error("❌ JWT SECRET VALIDATION FAILED!");
+            logger.error("❌ {}", errorMsg);
+            logger.error("═══════════════════════════════════════════════════════════════");
+            throw new IllegalStateException(errorMsg);
+        }
+        
         // Check if using insecure development secret
-        if (secret != null && (secret.contains("INSECURE") || 
-                               secret.contains("TEST-ONLY") || 
-                               secret.contains("CHANGE-ME") ||
-                               secret.equals("ticketBookingSecretKeyForAuthenticationServiceMustBeAtLeast256Bits"))) {
+        if (secret.contains("INSECURE") || 
+            secret.contains("TEST-ONLY") || 
+            secret.contains("CHANGE-ME") ||
+            secret.equals("ticketBookingSecretKeyForAuthenticationServiceMustBeAtLeast256Bits")) {
             logger.warn("═══════════════════════════════════════════════════════════════");
             logger.warn("⚠️  SECURITY WARNING: Using insecure JWT secret!");
             logger.warn("⚠️  Current secret contains: {}", 

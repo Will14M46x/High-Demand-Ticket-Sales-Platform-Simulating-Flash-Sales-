@@ -1,7 +1,11 @@
 package com.ticketsale.booking_service.service;
 
+import com.ticketsale.booking_service.client.PaymentClient;
 import com.ticketsale.booking_service.dto.BookingRequest;
 import com.ticketsale.booking_service.dto.OrderResponse;
+import com.ticketsale.booking_service.dto.PaymentChargeRequest;
+import com.ticketsale.booking_service.dto.PaymentChargeResponse;
+import com.ticketsale.booking_service.dto.PaymentConfirmationRequest;
 import com.ticketsale.booking_service.dto.QueuePositionResponse;
 import com.ticketsale.booking_service.model.Order;
 import com.ticketsale.booking_service.model.OrderStatus;
@@ -31,6 +35,8 @@ public class BookingService {
     private RestTemplate restTemplate;
     @Autowired
     private StringRedisTemplate redisTemplate;
+    @Autowired
+    private PaymentClient paymentClient;
 
     // --- CONFIGURATION ---
     @Value("${inventory.service.url}")
@@ -135,7 +141,7 @@ public class BookingService {
      * Finalizes the order (simulating payment success) OR handles an expired hold.
      */
     @Transactional
-    public OrderResponse confirmPayment(Long orderId) {
+    public OrderResponse confirmPayment(Long orderId, PaymentConfirmationRequest confirmationRequest) {
         // 1. Find the order
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found with id: " + orderId));
@@ -156,7 +162,28 @@ public class BookingService {
             return mapToOrderResponse(expiredOrder, "Hold expired. Payment failed.");
         }
 
-        // 3. Hold exists! Payment is successful.
+        // 3. Hold exists! Attempt to charge via payment-service.
+        PaymentChargeRequest chargeRequest = PaymentChargeRequest.builder()
+                .orderId(order.getId())
+                .userId(order.getUserId())
+                .amount(order.getTotalAmount())
+                .currency(resolveCurrency(confirmationRequest))
+                .paymentMethod(resolveMethod(confirmationRequest))
+                .paymentToken(resolveToken(confirmationRequest))
+                .build();
+
+        PaymentChargeResponse chargeResponse = paymentClient.charge(chargeRequest);
+
+        if (!chargeResponse.isSuccessful()) {
+            // Payment failed, release inventory and update order
+            redisTemplate.delete(holdKey);
+            order.setStatus(OrderStatus.PAYMENT_FAILED);
+            Order failedOrder = orderRepository.save(order);
+            releaseTicketsInInventory(order.getEventId(), order.getQuantity());
+            return mapToOrderResponse(failedOrder, "Payment failed: " + chargeResponse.getMessage());
+        }
+
+        // 4. Payment approved.
         redisTemplate.delete(holdKey);
         order.setStatus(OrderStatus.PAID);
         Order confirmedOrder = orderRepository.save(order); // Commits PAID status
@@ -226,5 +253,17 @@ public class BookingService {
                 .createdAt(order.getCreatedAt())
                 .message(message)
                 .build();
+    }
+
+    private String resolveToken(PaymentConfirmationRequest request) {
+        return request != null ? request.resolveToken() : "mock-token";
+    }
+
+    private String resolveMethod(PaymentConfirmationRequest request) {
+        return request != null ? request.resolveMethod() : "CARD";
+    }
+
+    private String resolveCurrency(PaymentConfirmationRequest request) {
+        return request != null ? request.resolveCurrency() : "USD";
     }
 }
