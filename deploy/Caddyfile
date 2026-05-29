@@ -1,0 +1,27 @@
+# Single public origin. Caddy obtains a Let's Encrypt certificate automatically
+# when DOMAIN is a real hostname; set DOMAIN=:80 to serve plain HTTP on an IP.
+{$DOMAIN} {
+	encode gzip
+
+	# Route each API prefix to its service (paths are preserved upstream).
+	handle /api/auth* {
+		reverse_proxy auth-service:8081
+	}
+	handle /api/inventory* {
+		reverse_proxy inventory-service:8082
+	}
+	handle /api/waitingroom* {
+		reverse_proxy waiting-room-service:8083
+	}
+	handle /api/booking* {
+		reverse_proxy booking-service:8084
+	}
+	handle /api/payments* {
+		reverse_proxy payment-service:8085
+	}
+
+	# Everything else is the React single-page app.
+	handle {
+		reverse_proxy frontend:80
+	}
+}
